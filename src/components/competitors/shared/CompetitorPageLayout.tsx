@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react";
 
+
 interface CompetitorPageLayoutProps {
   children: ReactNode;
 }
