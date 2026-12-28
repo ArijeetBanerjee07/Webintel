@@ -3,7 +3,7 @@
 
 
 import { X, Globe, Settings2, ChevronDown, ChevronUp } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { Watchlist } from "@/data/monitoring/monitoringTypes";
 
 interface AddWebsiteModalProps {
@@ -41,69 +41,46 @@ export default function AddWebsiteModal({
     existingWatchlists,
 }: AddWebsiteModalProps) {
 
-  const [domain, setDomain] = useState("");
-  const [urls, setUrls] = useState("");
-  const [schedule, setSchedule] =
-    useState<"Daily" | "Weekly">("Daily");
-    const [domainError, setDomainError] = useState("");
-const [urlsError, setUrlsError] = useState("");
+  
+    const [domain, setDomain] = useState(
+  editingWebsite?.domain ?? ""
+);
+
+const [urls, setUrls] = useState(
+  editingWebsite?.urlList?.join("\n") ?? ""
+);
+
+const [schedule, setSchedule] = useState<"Daily" | "Weekly">(
+  editingWebsite?.schedule ?? "Daily"
+);
 const [alertSeverityThreshold, setAlertSeverityThreshold] =
-  useState<"High" | "Medium" | "Low">("Medium");
+  useState<"High" | "Medium" | "Low">(
+    editingWebsite?.alertSeverityThreshold ?? "Medium"
+  );
 
-const [quietHoursEnabled, setQuietHoursEnabled] = useState(false);
-const [quietHoursStart, setQuietHoursStart] = useState("22:00");
-const [quietHoursEnd, setQuietHoursEnd] = useState("08:00");
+const [quietHoursEnabled, setQuietHoursEnabled] = useState(
+  editingWebsite?.quietHoursEnabled ?? false
+);
 
-const [maxPagesPerScan, setMaxPagesPerScan] = useState(50);
+const [quietHoursStart, setQuietHoursStart] = useState(
+  editingWebsite?.quietHoursStart ?? "22:00"
+);
 
-const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
+const [quietHoursEnd, setQuietHoursEnd] = useState(
+  editingWebsite?.quietHoursEnd ?? "08:00"
+);
+
+const [maxPagesPerScan, setMaxPagesPerScan] = useState(
+  editingWebsite?.maxPagesPerScan ?? 50
+);
+
+const [domainError, setDomainError] = useState("");
+const [urlsError, setUrlsError] = useState("");
 const [pagesError, setPagesError] = useState("");
 const [quietHoursError, setQuietHoursError] = useState("");
-
+const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
   // Populate form when editing, reset when adding
   // Populate form when editing, reset when adding
-useEffect(() => {
-  setDomainError("");
-  setUrlsError("");
-  setPagesError("");
-setQuietHoursError("");
-  if (editingWebsite) {
-    setDomain(editingWebsite.domain);
-    setUrls(editingWebsite.urlList?.join("\n") || "");
-    setSchedule(editingWebsite.schedule);
-
-    // Load alert settings
-    setAlertSeverityThreshold(
-      editingWebsite.alertSeverityThreshold ?? "Medium"
-    );
-
-    // Load quiet hours settings
-    setQuietHoursEnabled(editingWebsite.quietHoursEnabled ?? false);
-    setQuietHoursStart(editingWebsite.quietHoursStart ?? "22:00");
-    setQuietHoursEnd(editingWebsite.quietHoursEnd ?? "08:00");
-
-    // Load crawling settings
-    setMaxPagesPerScan(editingWebsite.maxPagesPerScan ?? 50);
-  } else {
-    setDomain("");
-    setUrls("");
-    setSchedule("Daily");
-
-    // Reset alert settings
-    setAlertSeverityThreshold("Medium");
-
-    // Reset quiet hours settings
-    setQuietHoursEnabled(false);
-    setQuietHoursStart("22:00");
-    setQuietHoursEnd("08:00");
-
-    // Reset crawling settings
-    setMaxPagesPerScan(50);
-  }
-
-  setShowAdvancedSettings(false);
-}, [editingWebsite, isOpen]);
-
   if (!isOpen) return null;
 //form submit
   const handleSubmit = () => {

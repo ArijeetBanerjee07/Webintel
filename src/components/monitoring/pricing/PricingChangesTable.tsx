@@ -8,7 +8,7 @@ import {
   TrendingUp,
   TrendingDown,
   Tag,
-  FileText,
+
 } from "lucide-react";
 
 import type {
