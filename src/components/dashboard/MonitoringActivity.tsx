@@ -13,7 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 
-import { monitoringActivityData } from "@/data/dashboardData";
+import { monitoringMockData } from "@/data/monitoring/monitoringMockData";
 
 const severityStyles = {
   High: {
@@ -45,20 +45,20 @@ export default function MonitoringActivity() {
 
   const filteredActivities =
     selectedSeverity === "All"
-      ? monitoringActivityData
-      : monitoringActivityData.filter(
+      ? monitoringMockData
+      : monitoringMockData.filter(
           (item) => item.severity === selectedSeverity
         );
 
-  const highCount = monitoringActivityData.filter(
+  const highCount = monitoringMockData.filter(
     (item) => item.severity === "High"
   ).length;
 
-  const mediumCount = monitoringActivityData.filter(
+  const mediumCount = monitoringMockData.filter(
     (item) => item.severity === "Medium"
   ).length;
 
-  const lowCount = monitoringActivityData.filter(
+  const lowCount = monitoringMockData.filter(
     (item) => item.severity === "Low"
   ).length;
 
@@ -263,7 +263,7 @@ export default function MonitoringActivity() {
         <div className="mt-5 border-t border-white/10 pt-4 text-center">
           <p className="text-xs text-gray-500">
             Showing {filteredActivities.length} of{" "}
-            {monitoringActivityData.length} detected activities
+            {monitoringMockData.length} detected activities
           </p>
         </div>
       </div>
