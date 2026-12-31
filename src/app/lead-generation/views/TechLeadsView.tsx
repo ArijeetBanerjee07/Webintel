@@ -8,16 +8,21 @@ export function TechLeadsView() {
   const [stackFilter, setStackFilter] = useState<string>("ALL");
 
   const q = query.trim().toLowerCase();
+  const stackQuery = stackFilter.toLowerCase();
   const visible = leads.filter((lead) => {
     if (lead.type !== "TECH") return false;
-    if (stackFilter !== "ALL" && !lead.evidence.toLowerCase().includes(stackFilter.toLowerCase())) {
-      return false;
+    if (stackFilter !== "ALL") {
+      const stackText = `${lead.issue} ${lead.evidence}`.toLowerCase();
+      if (!stackText.includes(stackQuery)) {
+        return false;
+      }
     }
     if (!q) return true;
     return (
       lead.company.toLowerCase().includes(q) ||
       lead.domain.toLowerCase().includes(q) ||
       lead.signalCode.toLowerCase().includes(q) ||
+      lead.issue.toLowerCase().includes(q) ||
       lead.evidence.toLowerCase().includes(q)
     );
   });
