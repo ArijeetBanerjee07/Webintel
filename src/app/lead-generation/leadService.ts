@@ -106,6 +106,7 @@ export async function fetchLeads(params: FetchLeadsParams = {}): Promise<Lead[]>
   } catch (err) {
     if (err instanceof LeadsServiceError) throw err;
     if (err instanceof DOMException && err.name === "AbortError") {
+      if (params.signal?.aborted) throw err;
       throw new LeadsServiceError("Leads request timed out", 408);
     }
     return filterMockLeads(params);

@@ -63,16 +63,21 @@ function formatReadTime(seconds: number): string {
   return `${mins}m ${String(secs).padStart(2, '0')}s`;
 }
 
+const DEFAULT_DOMAIN = MOCK_CONTENT_DATA?.domain ?? 'stripe.com';
+const DEFAULT_LAST_UPDATED = MOCK_CONTENT_DATA?.lastUpdated ?? 'Nov 2026';
+const DEFAULT_OVERVIEW = MOCK_CONTENT_DATA?.overview;
+const BLOG_POSTS = MOCK_CONTENT_DATA?.blogPosts ?? [];
+
 export default function BlogAnalysisPage() {
   const [activeTag, setActiveTag] = useState<TagFilter>('ALL');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('views_desc');
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
-  const domain = MOCK_CONTENT_DATA?.domain ?? 'stripe.com';
-  const lastUpdated = MOCK_CONTENT_DATA?.lastUpdated ?? 'Nov 2026';
-  const overview = MOCK_CONTENT_DATA?.overview;
-  const blogPosts = MOCK_CONTENT_DATA?.blogPosts ?? [];
+  const domain = DEFAULT_DOMAIN;
+  const lastUpdated = DEFAULT_LAST_UPDATED;
+  const overview = DEFAULT_OVERVIEW;
+  const blogPosts = BLOG_POSTS;
 
   const totalPosts = overview?.totalBlogPosts ?? 642;
   const velocityPerMonth = overview?.publishingVelocityPerMonth ?? 18;

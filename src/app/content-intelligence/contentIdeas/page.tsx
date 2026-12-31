@@ -24,6 +24,8 @@ const FORMAT_TABS: { label: string; value: FormatFilter }[] = [
   { label: 'Documentation', value: 'Documentation' },
 ];
 
+const CONTENT_IDEAS = MOCK_CONTENT_DATA?.contentIdeas ?? [];
+
 export default function ContentIdeasPage() {
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('ALL');
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('ALL');
@@ -34,7 +36,7 @@ export default function ContentIdeasPage() {
 
   const domain = MOCK_CONTENT_DATA?.domain ?? 'stripe.com';
   const lastUpdated = MOCK_CONTENT_DATA?.lastUpdated ?? 'Nov 2026';
-  const ideas = MOCK_CONTENT_DATA?.contentIdeas ?? [];
+  const ideas = CONTENT_IDEAS;
 
   const summary = useMemo(() => {
     const totalVol = ideas.reduce((sum, item) => sum + item.monthlySearchVol, 0);

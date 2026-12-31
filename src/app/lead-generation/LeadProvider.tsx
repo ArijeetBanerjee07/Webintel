@@ -19,7 +19,12 @@ import {
 import { fetchLeads, pushLeadsToCrm } from "./leadService";
 
 const STORAGE_KEY = "webintel_lead_gen_v1";
-const VALID_CRM_PROVIDERS: CrmProvider[] = ["HubSpot", "Salesforce", "Pipedrive"];
+const DEFAULT_SAVED_IDS = ["LD-901", "LD-902"];
+const VALID_CRM_PROVIDERS: readonly CrmProvider[] = [
+  "HubSpot",
+  "Salesforce",
+  "Pipedrive",
+];
 
 interface PersistedState {
   leads: Lead[];
@@ -51,13 +56,62 @@ interface LeadsContextValue extends PersistedState {
 
 const LeadsContext = createContext<LeadsContextValue | null>(null);
 
+function isValidCrmProvider(value: unknown): value is CrmProvider {
+  return (
+    typeof value === "string" &&
+    VALID_CRM_PROVIDERS.includes(value as CrmProvider)
+  );
+}
+
+function isCrmStatusRecord(
+  value: unknown
+): value is Record<string, CrmStatus> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readPersistedState(): Partial<PersistedState> | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? (parsed as Partial<PersistedState>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function mergeLeads(apiLeads: Lead[], localLeads?: Lead[]): Lead[] {
+  if (!localLeads?.length) return apiLeads;
+
+  const localById = new Map<string, Lead>();
+  for (const lead of localLeads) {
+    localById.set(lead.id, lead);
+  }
+
+  return apiLeads.map((apiLead) => {
+    const localMatch = localById.get(apiLead.id);
+    if (!localMatch) return apiLead;
+
+    return {
+      ...apiLead,
+      listName: localMatch.listName || apiLead.listName,
+      owner: localMatch.owner ?? apiLead.owner,
+      notes: localMatch.notes ?? apiLead.notes,
+    };
+  });
+}
+
 export function LeadsProvider({ children }: { children: React.ReactNode }) {
   const [leads, setLeads] = useState<Lead[]>(LEADS);
   const [lists, setLists] = useState<string[]>(INITIAL_LISTS);
   const [activeList, setActiveList] = useState<string>(INITIAL_LISTS[0]);
-  const [savedIds, setSavedIds] = useState<string[]>(["LD-901", "LD-902"]);
+  const [savedIds, setSavedIds] = useState<string[]>(DEFAULT_SAVED_IDS);
   const [crmProvider, setCrmProvider] = useState<CrmProvider>("HubSpot");
-  const [crmStatusById, setCrmStatusById] = useState<Record<string, CrmStatus>>({});
+  const [crmStatusById, setCrmStatusById] = useState<Record<string, CrmStatus>>(
+    {}
+  );
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [syncingCrm, setSyncingCrm] = useState(false);
@@ -66,86 +120,122 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
 
   const toastTimerRef = useRef<number | null>(null);
+  const activeControllerRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(true);
 
   const notify = useCallback((message: string) => {
+    if (!mountedRef.current) return;
     setToast(message);
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
     toastTimerRef.current = window.setTimeout(() => {
-      setToast(null);
+      if (mountedRef.current) {
+        setToast(null);
+      }
       toastTimerRef.current = null;
     }, 2400);
   }, []);
 
+  const applyFetchedLeads = useCallback(
+    async (controller: AbortController, requestId: number) => {
+      const parsed = readPersistedState();
+
+      try {
+        const apiLeads = await fetchLeads({ signal: controller.signal });
+        if (
+          controller.signal.aborted ||
+          !mountedRef.current ||
+          requestId !== requestIdRef.current
+        ) {
+          return;
+        }
+
+        const mergedLeads = mergeLeads(apiLeads, parsed?.leads);
+        setLeads(mergedLeads);
+
+        if (Array.isArray(parsed?.lists) && parsed.lists.length > 0) {
+          setLists(parsed.lists);
+          const nextActive =
+            parsed.activeList && parsed.lists.includes(parsed.activeList)
+              ? parsed.activeList
+              : parsed.lists[0];
+          setActiveList(nextActive);
+        }
+
+        if (Array.isArray(parsed?.savedIds)) {
+          setSavedIds(parsed.savedIds);
+        }
+
+        if (isValidCrmProvider(parsed?.crmProvider)) {
+          setCrmProvider(parsed.crmProvider);
+        }
+
+        if (isCrmStatusRecord(parsed?.crmStatusById)) {
+          setCrmStatusById(parsed.crmStatusById);
+        }
+
+        setError(null);
+        setHydrated(true);
+      } catch (err) {
+        if (
+          controller.signal.aborted ||
+          !mountedRef.current ||
+          requestId !== requestIdRef.current
+        ) {
+          return;
+        }
+
+        setError(err instanceof Error ? err.message : "Failed to load leads");
+      } finally {
+        if (
+          !controller.signal.aborted &&
+          mountedRef.current &&
+          requestId === requestIdRef.current
+        ) {
+          setLoading(false);
+        }
+      }
+    },
+    []
+  );
+
   useEffect(() => {
+    mountedRef.current = true;
+    activeControllerRef.current?.abort();
+
+    const controller = new AbortController();
+    const requestId = ++requestIdRef.current;
+    activeControllerRef.current = controller;
+
+    void applyFetchedLeads(controller, requestId);
+
     return () => {
+      mountedRef.current = false;
+      controller.abort();
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
+      }
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = null;
       }
     };
-  }, []);
+  }, [applyFetchedLeads]);
 
-  const loadInitialData = useCallback(async () => {
+  const refreshLeads = useCallback(async () => {
+    activeControllerRef.current?.abort();
+
+    const controller = new AbortController();
+    const requestId = ++requestIdRef.current;
+    activeControllerRef.current = controller;
+
     setLoading(true);
     setError(null);
 
-    let parsed: Partial<PersistedState> | null = null;
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        parsed = JSON.parse(raw) as Partial<PersistedState>;
-      }
-    } catch {
-      parsed = null;
-    }
-
-    try {
-      const apiLeads = await fetchLeads();
-      const mergedLeads = parsed?.leads?.length
-        ? apiLeads.map((apiLead) => {
-            const localMatch = parsed?.leads?.find((l) => l.id === apiLead.id);
-            return localMatch
-              ? {
-                  ...apiLead,
-                  listName: localMatch.listName || apiLead.listName,
-                  owner: localMatch.owner ?? apiLead.owner,
-                  notes: localMatch.notes ?? apiLead.notes,
-                }
-              : apiLead;
-          })
-        : apiLeads;
-
-      setLeads(mergedLeads);
-
-      if (parsed?.lists?.length) {
-        setLists(parsed.lists);
-        const nextActive =
-          parsed.activeList && parsed.lists.includes(parsed.activeList)
-            ? parsed.activeList
-            : parsed.lists[0];
-        setActiveList(nextActive);
-      }
-      if (Array.isArray(parsed?.savedIds)) {
-        setSavedIds(parsed.savedIds);
-      }
-      if (parsed?.crmProvider && VALID_CRM_PROVIDERS.includes(parsed.crmProvider)) {
-        setCrmProvider(parsed.crmProvider);
-      }
-      if (parsed?.crmStatusById && typeof parsed.crmStatusById === "object") {
-        setCrmStatusById(parsed.crmStatusById);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load leads");
-    } finally {
-      setLoading(false);
-      setHydrated(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadInitialData();
-  }, [loadInitialData]);
+    await applyFetchedLeads(controller, requestId);
+  }, [applyFetchedLeads]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -160,19 +250,18 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
-      // Ignore quota / storage errors
     }
   }, [hydrated, leads, lists, activeList, savedIds, crmProvider, crmStatusById]);
 
   const toggleSave = useCallback(
     (id: string) => {
-      setSavedIds((prev) => {
-        const exists = prev.includes(id);
-        notify(exists ? "Removed from saved leads" : "Saved to lead list");
-        return exists ? prev.filter((item) => item !== id) : [...prev, id];
-      });
+      const exists = savedIds.includes(id);
+      setSavedIds((prev) =>
+        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+      notify(exists ? "Removed from saved leads" : "Saved to lead list");
     },
-    [notify]
+    [notify, savedIds]
   );
 
   const createList = useCallback(
@@ -228,6 +317,8 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
           leadIds: uniqueIds,
           provider: crmProvider,
         });
+        if (!mountedRef.current) return;
+
         setCrmStatusById((prev) => {
           const next = { ...prev };
           result.syncedIds.forEach((id) => {
@@ -237,6 +328,8 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
         });
         notify(`Synced ${result.syncedIds.length} lead(s) to ${result.provider}`);
       } catch (err) {
+        if (!mountedRef.current) return;
+
         setCrmStatusById((prev) => {
           const next = { ...prev };
           uniqueIds.forEach((id) => {
@@ -246,7 +339,9 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
         });
         notify(err instanceof Error ? err.message : "CRM sync failed");
       } finally {
-        setSyncingCrm(false);
+        if (mountedRef.current) {
+          setSyncingCrm(false);
+        }
       }
     },
     [crmProvider, notify]
@@ -261,10 +356,11 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
     setLeads(LEADS);
     setLists(INITIAL_LISTS);
     setActiveList(INITIAL_LISTS[0]);
-    setSavedIds(["LD-901", "LD-902"]);
+    setSavedIds(DEFAULT_SAVED_IDS);
     setCrmProvider("HubSpot");
     setCrmStatusById({});
     setQuery("");
+    setError(null);
     notify("Reset Lead Generation state");
   }, [notify]);
 
@@ -290,7 +386,7 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
       updateOwner,
       updateNote,
       pushCrm,
-      refreshLeads: loadInitialData,
+      refreshLeads,
       resetDemoState,
     }),
     [
@@ -311,7 +407,7 @@ export function LeadsProvider({ children }: { children: React.ReactNode }) {
       updateOwner,
       updateNote,
       pushCrm,
-      loadInitialData,
+      refreshLeads,
       resetDemoState,
     ]
   );

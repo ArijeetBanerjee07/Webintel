@@ -18,6 +18,8 @@ const WEEKLY_RHYTHM = [
   { day: 'Sun', posts: 1 },
 ];
 
+const PUBLISHING_CADENCE = MOCK_CONTENT_DATA?.publishingCadence ?? [];
+
 export default function PublishingFrequencyPage() {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<CadenceSort>('month_asc');
@@ -26,7 +28,7 @@ export default function PublishingFrequencyPage() {
   const domain = MOCK_CONTENT_DATA?.domain ?? 'stripe.com';
   const lastUpdated = MOCK_CONTENT_DATA?.lastUpdated ?? 'Nov 2026';
   const overview = MOCK_CONTENT_DATA?.overview;
-  const cadence = MOCK_CONTENT_DATA?.publishingCadence ?? [];
+  const cadence = PUBLISHING_CADENCE;
 
   const totals = useMemo(() => {
     const blogs = cadence.reduce((sum, item) => sum + item.blogsPublished, 0);

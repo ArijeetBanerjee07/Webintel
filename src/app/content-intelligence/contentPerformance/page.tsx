@@ -47,6 +47,8 @@ function getStatusBadge(status: ContentStatus) {
   }
 }
 
+const EXPLORER_ITEMS = MOCK_CONTENT_DATA?.explorerItems ?? [];
+
 export default function ContentPerformancePage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
@@ -56,7 +58,7 @@ export default function ContentPerformancePage() {
 
   const domain = MOCK_CONTENT_DATA?.domain ?? 'stripe.com';
   const lastUpdated = MOCK_CONTENT_DATA?.lastUpdated ?? 'Nov 2026';
-  const items = MOCK_CONTENT_DATA?.explorerItems ?? [];
+  const items = EXPLORER_ITEMS;
 
   const summary = useMemo(() => {
     const topCount = items.filter((i) => i.status === 'Top Performer').length;

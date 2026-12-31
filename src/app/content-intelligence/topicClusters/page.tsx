@@ -15,6 +15,8 @@ const PEER_SHARE_ROWS = [
   { brand: 'braintree', share: 10.6, active: false },
 ];
 
+const TOPIC_CLUSTERS = MOCK_CONTENT_DATA?.topicClusters ?? [];
+
 export default function TopicClustersPage() {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<ClusterSort>('traffic_desc');
@@ -22,7 +24,7 @@ export default function TopicClustersPage() {
 
   const domain = MOCK_CONTENT_DATA?.domain ?? 'stripe.com';
   const lastUpdated = MOCK_CONTENT_DATA?.lastUpdated ?? 'Nov 2026';
-  const topicClusters = MOCK_CONTENT_DATA?.topicClusters ?? [];
+  const topicClusters = TOPIC_CLUSTERS;
 
   const summary = useMemo(() => {
     const totalPages = topicClusters.reduce((acc, c) => acc + c.supportingPages, 0);

@@ -73,6 +73,8 @@ function getStatusBadge(status: ContentStatus) {
   }
 }
 
+const EXPLORER_ITEMS = MOCK_CONTENT_DATA?.explorerItems ?? [];
+
 export default function ContentExplorerPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [search, setSearch] = useState('');
@@ -82,7 +84,7 @@ export default function ContentExplorerPage() {
   const domain = MOCK_CONTENT_DATA?.domain ?? 'stripe.com';
   const lastUpdated = MOCK_CONTENT_DATA?.lastUpdated ?? 'Nov 2026';
   const overview = MOCK_CONTENT_DATA?.overview;
-  const explorerItems = MOCK_CONTENT_DATA?.explorerItems ?? [];
+  const explorerItems = EXPLORER_ITEMS;
 
   const totalIndexed = overview?.totalIndexedPages ?? 14820;
   const organicVisits = overview?.monthlyOrganicContentVisits ?? 22413000;
